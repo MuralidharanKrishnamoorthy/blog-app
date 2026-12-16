@@ -1,36 +1,661 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BlogNest
 
-## Getting Started
+## What this project does
 
-First, run the development server:
+BlogNest is a blog app. Anyone can read public posts. Sign in to write posts, manage your own work and save posts to read later.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+[Setup](#how-to-set-up-the-project) · [Database](#how-to-set-up-the-database) · [Run](#how-to-run-the-project) · [Login and tokens](#authentication-and-token-management) · [Rate limits](#rate-limiting) · [API](#api-details) · [Checks](#important-notes)
+
+## Main features
+
+- Read the newest posts first. Open a title to read the full post.
+- Register, log in and log out.
+- Write, edit and delete your own posts. Confirm before saving edits, deleting or logging out.
+- Search your posts by title or content on your profile.
+- Save posts to bookmarks and remove them later.
+- Use **Load more** to see more posts. Home and Profile request 10 at a time. Saved requests 20.
+- Use the bottom navigation on small screens. Use **Top** to scroll back up on Home and Profile.
+
+## Tools and technologies used
+
+| Tool | What it does here |
+| --- | --- |
+| Next.js 16.5.2 and React 19.3.1 | Build pages and handle API requests in the same project. |
+| TypeScript and ESLint | Check types and flag coding issues. |
+| CSS, Ant Design icons and React Loading Skeleton | Style the pages, show icons and display placeholders while data loads. |
+| Axios | Sends requests from the browser to the API. |
+| PostgreSQL, pg and Sequelize | Store data and run database queries. Sequelize CLI applies database changes. |
+| bcryptjs and jsonwebtoken | Hash passwords and sign login tokens. A hash is a one-way value used to check a password. |
+| Node.js test runner | Runs the database connection and rate limit tests. |
+
+## Things needed before starting
+
+- Node.js and npm. The commands below were checked with Node.js 24.22.1 and npm 11.19.1. This Node version can run the project's TypeScript tests directly.
+- A running PostgreSQL server and an account that can create tables. To create a database, you also need permission to do so.
+- A terminal open in the folder that contains `package.json`. The file copy command below uses PowerShell.
+
+## How to set up the project
+
+### Step 1. Install the packages
+
+```sh
+npm ci
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+This installs the versions in `package-lock.json`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Step 2. Create your local settings file
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Skip the copy if you already have a `.env` file. Otherwise, run this in PowerShell.
 
-## Learn More
+```powershell
+Copy-Item .env.example .env
+```
 
-To learn more about Next.js, take a look at the following resources:
+You can also copy the file in your editor. Keep both files in the project root.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Step 3. Fill in the settings
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Edit `.env`. Replace the database placeholders and fill in both secret values. Use a different private value for each secret. Keep these values out of Git.
 
-## Deploy on Vercel
+## Environment variables
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Variable | Required? | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes | PostgreSQL connection address. Include the user, password, host, port and database name. The build, database commands and connection test need it. |
+| `JWT_SECRET` | Yes for login | Signs and checks the short-lived access token used for protected requests. |
+| `JWT_REFRESH_SECRET` | Yes for login | Signs and checks the refresh token used to renew a session. |
+| `NODE_ENV` | Optional | Next.js sets the mode. In production the app marks the refresh cookie as secure. Leave this unset for normal use. |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The database settings accept `postgres://` and `postgresql://`. Encode special characters in the user name or password. For example, use `%40` for an `@` inside a password.
+
+## How to set up the database
+
+### Step 4. Create the database if needed
+
+Check the database name in `DATABASE_URL` first. Skip this step if the database already exists.
+
+```sh
+npm run db:create
+```
+
+### Step 5. Apply the database changes
+
+A migration is a file that changes the database structure. Run these commands in order.
+
+```sh
+npm run db:migrate
+npm run db:status
+```
+
+The three migrations create the main tables, limit post titles to 120 characters and add bookmarks. Each applied migration should show `up`. The app uses `users`, `blogs`, `refresh_tokens` and `bookmarks`.
+
+## How to run the project
+
+### Step 6. Start the development server
+
+```sh
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000) or use the address printed in the terminal. Stop the server with **Ctrl+C**.
+
+### Run a production build locally
+
+After setup, stop the development server before using the same port. Build first, then start the app.
+
+```sh
+npm run build
+npm run start
+```
+
+## How to add sample data
+
+There is no sample data script. To add your own data, open [Register](http://localhost:3000/register) in the running app, create an account and sign in if asked. Choose **Write a blog** or **Write**, enter a title and content, then select **Publish blog**.
+
+## Test login details
+
+No test user is available.
+
+## Authentication and token management
+
+**React keeps the access token in memory. The browser keeps the refresh token in a cookie.** The app does not save either token in `localStorage` or `sessionStorage`.
+
+| Token | What it does | Where it is kept | Lifetime |
+| --- | --- | --- | --- |
+| Access token | Proves who you are when you call a protected API. | React state (`useState`) in [AuthContext.tsx](src/context/AuthContext.tsx). A React ref also holds the current value for API requests. | 15 minutes |
+| Refresh token | Lets the browser get a new access token without asking for your password again. | The `refreshToken` cookie set by [auth.controller.ts](src/backend/controllers/auth.controller.ts). The database stores only a hash of the token. | 7 days |
+
+[jwt.ts](src/backend/utils/jwt.ts) creates and checks both tokens. It sets their lifetimes.
+
+### What happens when you use the app
+
+1. **Log in.** [auth.service.ts on the server](src/backend/services/auth.service.ts) checks the password. On success, the server sends the access token in the JSON response and sets the refresh cookie. [AuthContext.tsx](src/context/AuthContext.tsx) saves the access token and loads your details from `GET /api/auth/me`.
+2. **Make a protected request.** [axios.ts](src/api/axios.ts) adds `Authorization: Bearer <accessToken>` to private requests to this app. [auth.middleware.ts](src/backend/middleware/auth.middleware.ts) checks the token and passes the user ID to the controller.
+3. **Reload the page.** Reloading clears React memory. [AuthContext.tsx](src/context/AuthContext.tsx) calls `POST /api/auth/refresh` through [auth.service.ts in the browser](src/services/auth.service.ts). The browser sends the cookie automatically. If it is valid, the app gets a new access token and loads your profile again.
+4. **Handle an expired access token.** When a private request gets HTTP 401, [axios.ts](src/api/axios.ts) checks whether another request already renewed the token. If needed, it asks for a refresh. Requests in the same app share one refresh while it is running. The app retries the original request once. If the refresh returns 401, the app clears the signed-in user and access token.
+5. **Log out.** [AuthContext.tsx](src/context/AuthContext.tsx) clears the user and access token, waits for any refresh in progress, then calls `POST /api/auth/logout`. The server clears the cookie and revokes the supplied refresh token. An access token issued earlier can still work until it expires.
+
+### How the refresh cookie works
+
+[auth.controller.ts](src/backend/controllers/auth.controller.ts) sets these cookie options.
+
+- `HttpOnly` keeps browser JavaScript from reading the cookie.
+- `SameSite=Strict` keeps the browser from sending it on cross-site requests.
+- `Path=/api/auth` limits it to the authentication routes.
+- `Secure` is enabled in production. Use HTTPS there.
+
+Each successful refresh replaces the old refresh token. This is called **token rotation**. [refresh-token.service.ts](src/backend/services/refresh-token.service.ts) checks the token and its database record. It revokes the old token and saves the new token's SHA-256 hash together in one database transaction. [refresh-token.repository.ts](src/backend/repositories/refresh-token.repository.ts) reads and updates the `refresh_tokens` table.
+
+## Rate limiting
+
+The server counts requests separately for each email or user ID. It does not use IP addresses for these limits.
+
+| Action | Allowed in 60 seconds | First blocked request | Where the check runs |
+| --- | --- | --- | --- |
+| Log in | 5 attempts per email | 6th | [auth.controller.ts](src/backend/controllers/auth.controller.ts) calls `limitLogin` before checking the password. |
+| Create a post | 10 requests per signed-in user ID | 11th | [blogs.controller.ts](src/backend/controllers/blogs.controller.ts) calls `limitBlogCreation` before saving the post. |
+
+[rate-limit.middleware.ts](src/backend/middleware/rate-limit.middleware.ts) uses a **fixed window**. This means the first request that passes input validation starts a 60-second timer.
+
+1. For login, the server trims spaces from the ends of the email, converts it to lowercase and uses its SHA-256 hash as the counter key. For posts, it uses the user ID from the access token.
+2. Each allowed request counts, even if the password is wrong or saving the post fails. Requests rejected during input validation do not count.
+3. Once the limit is reached, the server blocks further requests until the window ends. Blocked requests do not restart the timer.
+4. A timer removes the expired counter. The next request starts a new window. Counters live in a JavaScript `Map` in server memory. Each server process has its own counters. Restarting it clears them.
+
+For example, if the first login attempt is at 10:00:00 and the sixth is at 10:00:30, the user must wait 30 seconds. [errors.ts](src/backend/constants/errors.ts) returns HTTP 429 with the header `Retry-After: 30` and this JSON body.
+
+```json
+{"error":"Too many requests. Try again in 30 seconds."}
+```
+
+[rate-limit.test.ts](src/backend/middleware/rate-limit.test.ts) checks both limits, separate counters, the retry message and the login timer reset.
+
+## API details
+
+The API is part of the same app. The examples use paths relative to `http://localhost:3000`. Each example shows one possible result. IDs, names, dates and tokens are examples only.
+
+- Send JSON bodies with `Content-Type: application/json`. A request with no JSON body below needs no body.
+- **Public** means no login is needed. **Signed in** means send `Authorization: Bearer <accessToken>` using the token from login or refresh. **Owner** means the signed-in user who wrote the post. There are no separate role names.
+- For cookie requests, keep the `refreshToken` cookie set by login. A browser sends it automatically on matching requests. Use a cookie jar if your API client needs one.
+- Replace `{id}` and `{blogId}` with the actual ID from a response. IDs use the UUID format, a long string of letters, numbers and hyphens.
+- Replace `<your-password>` with your own password. Never share real tokens or passwords.
+
+### List options
+
+| Query field | Meaning |
+| --- | --- |
+| `page` | Page number, starting at 1. Defaults to 1 when paging is used. |
+| `limit` | Posts per page, from 1 to 100. Defaults to 10 when paging is used. |
+| `search` | Text to find in the title or content. Letter case does not matter. Available for blog and author lists. |
+
+For `GET /api/blogs` and `GET /api/blogs/me`, omit both `page` and `limit` to receive a plain array of all matches. Supply either field to receive a page with a total. Author and bookmark lists always return a page. Bookmarks are ordered by the time they were saved, newest first.
+
+### Account rules
+
+Registration needs a name and email of up to 255 characters each. Use a valid email. A password needs at least five characters, with an uppercase letter, a lowercase letter, a number and a symbol. It must fit within 72 bytes. Some characters take more than one byte.
+
+See [Rate limiting](#rate-limiting) for login and publishing limits and the HTTP 429 response.
+
+### POST /api/auth/register
+
+**Public.** Send `name`, `email` and `password`. The API creates the account. The registration page then tries to log in.
+
+```http
+POST /api/auth/register
+Content-Type: application/json
+
+{"name":"Sam","email":"sam@example.com","password":"<your-password>"}
+```
+
+Success (201)
+
+```json
+{
+  "message": "Registration successful",
+  "user": {
+    "id": "11111111-1111-4111-8111-111111111111",
+    "name": "Sam",
+    "email": "sam@example.com"
+  }
+}
+```
+
+Example error (409) `{"error":"Email already registered."}`
+
+### POST /api/auth/login
+
+**Public.** Send `email` and `password`. The response also sets the refresh cookie.
+
+```http
+POST /api/auth/login
+Content-Type: application/json
+
+{"email":"sam@example.com","password":"<your-password>"}
+```
+
+Success (200)
+
+```json
+{
+  "message": "Login successful",
+  "accessToken": "<accessToken>"
+}
+```
+
+Example error (401) `{"error":"Invalid email or password."}`
+
+### GET /api/auth/me
+
+**Signed in.** Get your ID, name and email.
+
+```http
+GET /api/auth/me
+Authorization: Bearer <accessToken>
+```
+
+Success (200)
+
+```json
+{
+  "user": {
+    "id": "11111111-1111-4111-8111-111111111111",
+    "name": "Sam",
+    "email": "sam@example.com"
+  }
+}
+```
+
+Example error (401) `{"error":"Authentication required."}`
+
+### POST /api/auth/refresh
+
+**Valid refresh cookie required.** No access token is needed. This replaces the old cookie and returns a new access token.
+
+```http
+POST /api/auth/refresh
+Cookie: refreshToken=<refreshToken>
+```
+
+Success (200)
+
+```json
+{
+  "accessToken": "<accessToken>"
+}
+```
+
+Example error (401) `{"error":"Invalid or expired refresh token."}`
+
+### POST /api/auth/logout
+
+**Public, cookie optional.** No access token is needed. Send the cookie to revoke the stored refresh token. The response clears the cookie.
+
+```http
+POST /api/auth/logout
+Cookie: refreshToken=<refreshToken>
+```
+
+Success (200)
+
+```json
+{
+  "message": "Logout successful"
+}
+```
+
+Example error (500) `{"error":"Unable to revoke refresh token."}`
+
+### GET /api/blogs
+
+**Public.** List posts, newest first. Optional fields are `page`, `limit` and `search`.
+
+```http
+GET /api/blogs?page=1&limit=10&search=first
+```
+
+Success (200)
+
+```json
+{
+  "blogs": [
+    {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "title": "First post",
+      "content": "Hello from my blog.",
+      "userId": "11111111-1111-4111-8111-111111111111",
+      "createdAt": "2026-01-02T10:00:00.000Z",
+      "updatedAt": "2026-01-02T10:00:00.000Z",
+      "author": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "name": "Sam"
+      }
+    }
+  ],
+  "page": 1,
+  "limit": 10,
+  "total": 1,
+  "totalPages": 1
+}
+```
+
+Example error (400) `{"error":"Use a positive page number and a limit from 1 to 100."}`
+
+### GET /api/blogs/me
+
+**Signed in.** List only your posts. Optional fields are `page`, `limit` and `search`.
+
+```http
+GET /api/blogs/me?page=1&limit=10
+Authorization: Bearer <accessToken>
+```
+
+Success (200)
+
+```json
+{
+  "blogs": [
+    {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "title": "First post",
+      "content": "Hello from my blog.",
+      "userId": "11111111-1111-4111-8111-111111111111",
+      "createdAt": "2026-01-02T10:00:00.000Z",
+      "updatedAt": "2026-01-02T10:00:00.000Z",
+      "author": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "name": "Sam"
+      }
+    }
+  ],
+  "page": 1,
+  "limit": 10,
+  "total": 1,
+  "totalPages": 1
+}
+```
+
+Example error (401) `{"error":"Authentication required."}`
+
+### POST /api/blogs
+
+**Signed in.** Send a nonblank `title` of up to 120 characters and nonblank `content`. The server gets the author ID from your access token.
+
+```http
+POST /api/blogs
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+
+{"title":"First post","content":"Hello from my blog."}
+```
+
+Success (201)
+
+```json
+{
+  "id": "22222222-2222-4222-8222-222222222222",
+  "title": "First post",
+  "content": "Hello from my blog.",
+  "userId": "11111111-1111-4111-8111-111111111111",
+  "createdAt": "2026-01-02T10:00:00.000Z",
+  "updatedAt": "2026-01-02T10:00:00.000Z"
+}
+```
+
+Example error (400) `{"error":"A title (up to 120 characters) and content are required."}`
+
+### GET /api/blogs/{id}
+
+**Public.** Use a post ID in the path to read one post and its author.
+
+```http
+GET /api/blogs/22222222-2222-4222-8222-222222222222
+```
+
+Success (200)
+
+```json
+{
+  "id": "22222222-2222-4222-8222-222222222222",
+  "title": "First post",
+  "content": "Hello from my blog.",
+  "userId": "11111111-1111-4111-8111-111111111111",
+  "createdAt": "2026-01-02T10:00:00.000Z",
+  "updatedAt": "2026-01-02T10:00:00.000Z",
+  "author": {
+    "id": "11111111-1111-4111-8111-111111111111",
+    "name": "Sam"
+  }
+}
+```
+
+Example error (404) `{"error":"Blog not found."}`
+
+### PUT /api/blogs/{id}
+
+**Owner.** Use the post ID in the path. Send both `title` and `content`. The same rules apply as when creating a post.
+
+```http
+PUT /api/blogs/22222222-2222-4222-8222-222222222222
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+
+{"title":"Updated post","content":"I added a sentence."}
+```
+
+Success (200)
+
+```json
+{
+  "id": "22222222-2222-4222-8222-222222222222",
+  "title": "Updated post",
+  "content": "I added a sentence.",
+  "userId": "11111111-1111-4111-8111-111111111111",
+  "createdAt": "2026-01-02T10:00:00.000Z",
+  "updatedAt": "2026-01-02T11:00:00.000Z"
+}
+```
+
+Example error (403) `{"error":"Only the blog owner can do this."}`
+
+### DELETE /api/blogs/{id}
+
+**Owner.** Use the post ID in the path. Deleting a post also deletes its bookmarks.
+
+```http
+DELETE /api/blogs/22222222-2222-4222-8222-222222222222
+Authorization: Bearer <accessToken>
+```
+
+Success (200)
+
+```json
+{
+  "message": "Blog deleted."
+}
+```
+
+Example error (403) `{"error":"Only the blog owner can do this."}`
+
+### GET /api/authors/{id}
+
+**Public.** Use the author ID in the path. Optional fields are `page`, `limit` and `search`. The public profile includes the ID, name and posts.
+
+```http
+GET /api/authors/11111111-1111-4111-8111-111111111111?page=1&limit=10
+```
+
+Success (200)
+
+```json
+{
+  "author": {
+    "id": "11111111-1111-4111-8111-111111111111",
+    "name": "Sam"
+  },
+  "blogs": [
+    {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "title": "First post",
+      "content": "Hello from my blog.",
+      "userId": "11111111-1111-4111-8111-111111111111",
+      "createdAt": "2026-01-02T10:00:00.000Z",
+      "updatedAt": "2026-01-02T10:00:00.000Z",
+      "author": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "name": "Sam"
+      }
+    }
+  ],
+  "page": 1,
+  "limit": 10,
+  "total": 1,
+  "totalPages": 1
+}
+```
+
+Example error (404) `{"error":"Author not found."}`
+
+### GET /api/bookmarks
+
+**Signed in.** List your saved posts. Optional fields are `page` and `limit`.
+
+```http
+GET /api/bookmarks?page=1&limit=10
+Authorization: Bearer <accessToken>
+```
+
+Success (200)
+
+```json
+{
+  "blogs": [
+    {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "title": "First post",
+      "content": "Hello from my blog.",
+      "userId": "11111111-1111-4111-8111-111111111111",
+      "createdAt": "2026-01-02T10:00:00.000Z",
+      "updatedAt": "2026-01-02T10:00:00.000Z",
+      "author": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "name": "Sam"
+      }
+    }
+  ],
+  "page": 1,
+  "limit": 10,
+  "total": 1,
+  "totalPages": 1
+}
+```
+
+Example error (401) `{"error":"Authentication required."}`
+
+### POST /api/bookmarks/{blogId}
+
+**Signed in.** Use the post ID in the path to save it to your bookmarks.
+
+```http
+POST /api/bookmarks/22222222-2222-4222-8222-222222222222
+Authorization: Bearer <accessToken>
+```
+
+Success (201)
+
+```json
+{
+  "message": "Bookmark saved."
+}
+```
+
+Example error (409) `{"error":"Blog already bookmarked."}`
+
+### DELETE /api/bookmarks/{blogId}
+
+**Signed in.** Use the post ID in the path to remove your bookmark. The post stays available.
+
+```http
+DELETE /api/bookmarks/22222222-2222-4222-8222-222222222222
+Authorization: Bearer <accessToken>
+```
+
+Success (200)
+
+```json
+{
+  "message": "Bookmark removed."
+}
+```
+
+Example error (404) `{"error":"Bookmark not found."}`
+
+## Important design choices
+
+| Choice | Benefit | Trade-off |
+| --- | --- | --- |
+| Separate controllers, services and repositories | Controllers handle requests, services apply app rules and repositories query the database. Each part has a clear job. | Following one request can involve several files. |
+| Access tokens and refresh cookies | A short-lived token lets the app check who is making a request. A refresh cookie lets users stay signed in. | The browser must keep the cookie. The server must track and replace used refresh tokens. |
+| Check ownership in the database query | An edit or deletion must match both the user ID and the post ID. | When nothing matches, the app makes another query to tell a missing post from a post owned by someone else. |
+| Page numbers and a limit | The app can load small groups of posts. The database skips earlier rows to get the requested page. | Adding or deleting posts between requests can move items between pages. The app filters out repeated IDs when appending results. |
+| Rate limits in server memory | The server can count requests without a database query. | Each server has its own counters. Restarting the server clears them. |
+
+## Improvements for the future
+
+- Add automated tests for sign-in, post ownership and loading more posts.
+- Add a size limit for post content. The current check only requires nonblank text.
+- Make paging the default for large lists after updating callers that expect a plain array.
+- Test database indexes for the newest-first post order. An index can help the database find rows faster.
+
+## Deployed link
+
+TODO: Add deployed link (optional).
+
+## Project folder structure
+
+```text
+app/
+  api/                 API routes for accounts, authors, blogs and bookmarks
+  blogs/               Create, read and edit pages
+  bookmarks/           Saved posts
+  login/               Login page
+  profile/             Your posts and search
+  register/            Registration page
+  globals.css          Shared styles and mobile layouts
+  layout.tsx           Shared page layout and navigation
+  page.tsx             Home feed
+public/                Images and icons
+src/
+  api/                 Axios setup and request retries
+  backend/
+    constants/         API error messages and status codes
+    controllers/       Request and response handling
+    database/          Database setup, migrations and connection test
+    middleware/        Login checks, rate limits and rate limit tests
+    models/            Database tables and their relationships
+    repositories/      Database queries
+    services/          Rules for accounts, posts and bookmarks
+    utils/             Token and error helpers
+    validators/        Request checks
+  components/          Shared buttons, cards, navigation and dialogs
+  context/             Signed-in user and session state
+  hooks/               Loading and combining pages of posts
+  services/            Browser calls to the API
+  shared/              Password rules used by the browser and server
+```
+
+## Important notes
+
+- Keep `.env` private. Git ignores it. Share only `.env.example`.
+- If the build says `Set DATABASE_URL`, check the root `.env` file before running the build again.
+- See [Authentication and token management](#authentication-and-token-management) for cookie settings, HTTPS and logout behavior.
+
+### Check the project locally
+
+Run these from the project root after setup. The first command runs both test files. It needs a working database connection. The next two commands check code style and TypeScript types.
+
+```sh
+node --env-file=.env --test src/backend/database/sequelize.test.ts src/backend/middleware/rate-limit.test.ts
+npm run lint
+npx --no-install tsc --noEmit --incremental false
+```
