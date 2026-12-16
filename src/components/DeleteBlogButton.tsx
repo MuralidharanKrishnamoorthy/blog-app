@@ -1,8 +1,9 @@
 "use client";
 
-import { DeleteOutlined, LoadingOutlined } from "@ant-design/icons";
-import { useState } from "react";
+import { DeleteOutlined } from "@ant-design/icons";
+import { useRef } from "react";
 import { deleteBlog } from "../services/blog.service";
+import { ConfirmModal } from "./ConfirmModal";
 
 type Props = {
   id: string;
@@ -10,31 +11,30 @@ type Props = {
 };
 
 export const DeleteBlogButton = ({ id, onDeleted }: Props) => {
-  const [deleting, setDeleting] = useState(false);
-
-  const handleDelete = async () => {
-    if (!window.confirm("Delete this blog? This cannot be undone.")) return;
-
-    setDeleting(true);
-    try {
-      await deleteBlog(id);
-      onDeleted();
-    } catch {
-      setDeleting(false);
-      window.alert("Could not delete this blog. Please try again.");
-    }
-  };
-
+  const dialogRef = useRef<HTMLDialogElement>(null);
   return (
-    <button
-      className="btn-danger blog-icon-button"
-      type="button"
-      onClick={handleDelete}
-      disabled={deleting}
-      aria-label={deleting ? "Deleting blog" : "Delete blog"}
-      title="Delete blog"
-    >
-      {deleting ? <LoadingOutlined spin aria-hidden="true" /> : <DeleteOutlined aria-hidden="true" />}
-    </button>
+    <>
+      <button
+        className="owner-icon-button delete-icon-button"
+        type="button"
+        onClick={() => dialogRef.current?.showModal()}
+        aria-label="Delete blog"
+        title="Delete blog"
+      >
+        <DeleteOutlined aria-hidden="true" />
+      </button>
+      <ConfirmModal
+        dialogRef={dialogRef}
+        title="Delete this blog?"
+        message="This cannot be undone."
+        confirmLabel="Delete blog"
+        errorMessage="Could not delete this blog. Please try again."
+        danger
+        onConfirm={async () => {
+          await deleteBlog(id);
+          onDeleted();
+        }}
+      />
+    </>
   );
 };
