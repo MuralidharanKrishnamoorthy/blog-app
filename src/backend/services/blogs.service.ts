@@ -1,4 +1,6 @@
 import {
+  type BlogFilters,
+  countBlogs,
   deleteOwnedBlog,
   findAllBlogs,
   findBlogById,
@@ -8,7 +10,19 @@ import {
 
 type BlogInput = { title: string; content: string };
 
-export const getBlogs = () => findAllBlogs();
+type Pagination = { page: number; limit: number };
+
+export const getBlogs = (filters: BlogFilters, pagination?: Pagination) =>
+  pagination ? getPaginatedBlogs(filters, pagination) : findAllBlogs(filters);
+
+export const getPaginatedBlogs = async (filters: BlogFilters, pagination: Pagination) => {
+  const { page, limit } = pagination;
+  const offset = (page - 1) * limit;
+  const blogs = await findAllBlogs(filters, limit, offset);
+  const total = await countBlogs(filters);
+
+  return { blogs, page, limit, total, totalPages: Math.ceil(total / limit) };
+};
 
 export const getBlogById = (id: string) => findBlogById(id);
 

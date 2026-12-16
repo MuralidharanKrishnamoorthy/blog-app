@@ -1,8 +1,40 @@
+import { Op } from "sequelize";
 import { Blog } from "../database";
 
-export const findAllBlogs = () => Blog.findAll();
+const author = { association: "author", attributes: ["id", "name"] };
 
-export const findBlogById = (id: string) => Blog.findByPk(id);
+export type BlogFilters = { search: string; userId?: string };
+
+const blogFilter = ({ search, userId }: BlogFilters) => {
+  const owner = userId ? { userId } : {};
+  if (!search) return owner;
+
+  // Treat %, _ and backslash as literal search text in PostgreSQL.
+  const pattern = "%" + search.replace(/[\\%_]/g, "\\$&") + "%";
+  return {
+    ...owner,
+    [Op.or]: [
+      { title: { [Op.iLike]: pattern } },
+      { content: { [Op.iLike]: pattern } },
+    ],
+  };
+};
+
+export const countBlogs = (filters: BlogFilters) => Blog.count({ where: blogFilter(filters) });
+
+export const findAllBlogs = (filters: BlogFilters, limit?: number, offset?: number) =>
+  Blog.findAll({
+    where: blogFilter(filters),
+    limit,
+    offset,
+    include: [author],
+    order: [
+      ["createdAt", "DESC"],
+      ["id", "DESC"],
+    ],
+  });
+
+export const findBlogById = (id: string) => Blog.findByPk(id, { include: [author] });
 
 export const insertBlog = (userId: string, title: string, content: string) =>
   Blog.create({ title, content, userId });
