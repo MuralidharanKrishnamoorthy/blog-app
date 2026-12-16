@@ -37,7 +37,13 @@ const LoginPage = () => {
     setField("");
     try {
       await login({ email, password });
-      router.replace("/");
+      const next = new URLSearchParams(window.location.search).get("next");
+      const destination = next?.startsWith("/") ? new URL(next, window.location.origin) : null;
+      router.replace(
+        destination?.origin === window.location.origin
+          ? `${destination.pathname}${destination.search}${destination.hash}`
+          : "/",
+      );
     } catch (error) {
       const message = isAxiosError(error) && error.response?.data?.error;
       setError(message || "We couldn't log you in. Please try again.");

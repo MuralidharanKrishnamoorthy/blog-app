@@ -1,10 +1,36 @@
 "use client";
 
+import { LockOutlined } from "@ant-design/icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type SubmitEvent } from "react";
+import Skeleton from "react-loading-skeleton";
+import { BackButton } from "../../../src/components/BackButton";
 import { useAuth } from "../../../src/context/AuthContext";
 import { createBlog } from "../../../src/services/blog.service";
+
+const CreateBlogSkeleton = () => (
+  <main className="blog-page blog-editor" aria-busy="true" aria-label="Loading blog editor">
+    <BackButton className="editor-back-button" />
+    <section className="card create-blog-skeleton">
+      <Skeleton width={220} height={36} />
+      <div className="create-skeleton-author">
+        <Skeleton circle width={32} height={32} />
+        <Skeleton width={132} height={14} />
+      </div>
+      <div className="create-skeleton-group">
+        <Skeleton width={48} height={14} />
+        <Skeleton height={46} />
+        <Skeleton className="create-skeleton-count" width={58} height={14} />
+      </div>
+      <div className="create-skeleton-group">
+        <Skeleton width={64} height={14} />
+        <Skeleton height={246} />
+      </div>
+      <Skeleton height={44} borderRadius={999} />
+    </section>
+  </main>
+);
 
 const CreateBlogPage = () => {
   const router = useRouter();
@@ -40,19 +66,37 @@ const CreateBlogPage = () => {
   };
 
   if (isLoading) {
-    return <main className="blog-message">Loading...</main>;
+    return <CreateBlogSkeleton />;
   }
 
   if (!user) {
     return (
-      <main className="blog-message">
-        Please <Link href="/login">log in</Link> to create a blog.
+      <main className="blog-page blog-editor create-auth-required">
+        <section className="card create-auth-card">
+          <div className="create-auth-icon" aria-hidden="true">
+            <LockOutlined />
+          </div>
+          <h1>Log in to create a blog</h1>
+          <p>Sign in to start writing and share your story with the community.</p>
+          <div className="create-auth-actions">
+            <Link
+              className="btn-primary"
+              href="/login"
+            >
+              Log in
+            </Link>
+            <Link className="btn-outline" href="/register">
+              Create account
+            </Link>
+          </div>
+        </section>
       </main>
     );
   }
 
   return (
     <main className="blog-page blog-editor">
+      <BackButton className="editor-back-button" />
       <section className="card">
         <h1>Create a blog</h1>
         <p className="publishing-as">
