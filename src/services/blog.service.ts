@@ -1,12 +1,21 @@
 import { privateApi, publicApi } from "../api/axios";
 
+export type Blog = {
+  id: string;
+  userId: string;
+  title: string;
+  content: string;
+  createdAt: string;
+  updatedAt?: string;
+};
+
 export const getBlogs = async () => {
-  const { data } = await publicApi.get("/blogs");
+  const { data } = await publicApi.get<Blog[]>("/blogs");
   return data;
 };
 
 export const getBlogById = async (id: string) => {
-  const { data } = await publicApi.get(`/blogs/${id}`);
+  const { data } = await publicApi.get<Blog>(`/blogs/${id}`);
   return data;
 };
 
