@@ -1,7 +1,7 @@
 import { ERRORS } from "../constants/errors";
 import { errorResponse } from "../utils/error-response";
 import { type NextRequest, NextResponse } from "next/server";
-import { loginUser, logoutUser, registerUser } from "../services/auth.service";
+import { getCurrentUser, loginUser, logoutUser, registerUser } from "../services/auth.service";
 import { rotateRefreshToken } from "../services/refresh-token.service";
 import { validateCredentials, validateRegistration } from "../validators/auth.validator";
 
@@ -22,6 +22,17 @@ const tokenResponse = (accessToken: string, refreshToken: string, message?: stri
     maxAge: 7 * 24 * 60 * 60,
   });
   return response;
+};
+
+export const getCurrentUserController = async (userId: string): Promise<Response> => {
+  try {
+    const user = await getCurrentUser(userId);
+    if (!user) return errorResponse(ERRORS.UNAUTHORIZED);
+
+    return Response.json({ user }, { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return errorResponse(ERRORS.CURRENT_USER_FAILED);
+  }
 };
 
 export const registerController = async (request: Request): Promise<Response> => {

@@ -1,0 +1,23 @@
+export const ERRORS = {
+  INVALID_REGISTRATION: { message: "Invalid name, email or password.", status: 400 },
+  EMAIL_ALREADY_REGISTERED: { message: "Email already registered.", status: 409 },
+  REGISTRATION_FAILED: { message: "Unable to register.", status: 500 },
+  MISSING_CREDENTIALS: { message: "Email and password are required.", status: 400 },
+  INVALID_CREDENTIALS: { message: "Invalid email or password.", status: 401 },
+  LOGIN_FAILED: { message: "Unable to log in.", status: 500 },
+  CURRENT_USER_FAILED: { message: "Unable to fetch current user.", status: 500 },
+  INVALID_REFRESH_TOKEN: { message: "Invalid or expired refresh token.", status: 401 },
+  REFRESH_FAILED: { message: "Unable to refresh token.", status: 500 },
+  LOGOUT_FAILED: { message: "Unable to revoke refresh token.", status: 500 },
+  UNAUTHORIZED: { message: "Authentication required.", status: 401 },
+
+  FETCH_BLOGS_FAILED: { message: "Unable to fetch blogs.", status: 500 },
+  INVALID_BLOG: { message: "A title (up to 255 characters) and content are required.", status: 400 },
+  CREATE_BLOG_FAILED: { message: "Unable to create blog.", status: 500 },
+  INVALID_BLOG_ID: { message: "Invalid blog ID.", status: 400 },
+  BLOG_NOT_FOUND: { message: "Blog not found.", status: 404 },
+  FORBIDDEN: { message: "Only the blog owner can do this.", status: 403 },
+  FETCH_BLOG_FAILED: { message: "Unable to fetch blog.", status: 500 },
+  UPDATE_BLOG_FAILED: { message: "Unable to update blog.", status: 500 },
+  DELETE_BLOG_FAILED: { message: "Unable to delete blog.", status: 500 },
+} as const;
