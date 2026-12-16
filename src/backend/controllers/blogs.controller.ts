@@ -1,16 +1,29 @@
 import { ERRORS } from "../constants/errors";
 import { errorResponse } from "../utils/error-response";
 import { createBlog, deleteBlog, getBlogById, getBlogs, updateBlog } from "../services/blogs.service";
-import { isBlogId, validateBlog } from "../validators/blog.validator";
+import { isBlogId, validateBlog, validatePagination } from "../validators/blog.validator";
 
-export const getBlogsController = async (): Promise<Response> => {
+const listBlogs = async (request: Request, userId?: string): Promise<Response> => {
   try {
-    const blogs = await getBlogs();
-    return Response.json(blogs);
+    const params = new URL(request.url).searchParams;
+    const search = params.get("search")?.trim() ?? "";
+    if (!params.has("page") && !params.has("limit")) {
+      return Response.json(await getBlogs({ search, userId }));
+    }
+
+    const pagination = validatePagination(params);
+    if (!pagination) return errorResponse(ERRORS.INVALID_PAGINATION);
+
+    return Response.json(await getBlogs({ search, userId }, pagination));
   } catch {
     return errorResponse(ERRORS.FETCH_BLOGS_FAILED);
   }
 };
+
+export const getBlogsController = (request: Request) => listBlogs(request);
+
+export const getMyBlogsController = (userId: string, request: Request) =>
+  listBlogs(request, userId);
 
 export const createBlogController = async (userId: string, request: Request): Promise<Response> => {
   const input = validateBlog(await request.json().catch(() => null));
