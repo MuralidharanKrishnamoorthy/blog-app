@@ -1067,6 +1067,15 @@ main.feed-message {
   margin-top: 2px;
 }
 
+.blog-pagination {
+  padding: 16px 0;
+  text-align: center;
+}
+
+.blog-pagination button {
+  scroll-margin-bottom: calc(88px + var(--bottom-nav-height, 0px));
+}
+
 .bookmark-load-more {
   margin: 16px auto;
 }
@@ -1461,7 +1470,7 @@ main.feed-message {
   :root {
     --bottom-nav-height: calc(64px + env(safe-area-inset-bottom));
   }
-  body:not(:has(.auth-page, .blog-layout:not([style*="display: none"]), .feed-home-state:not([style*="display: none"]))) {
+  body:not(:has(:is(.auth-page, .blog-layout, .feed-home-state):not([style*="display: none"]))) {
     padding-bottom: var(--bottom-nav-height);
   }
   .back-to-top {
@@ -1494,7 +1503,7 @@ main.feed-message {
   .mobile-bottom-nav a[aria-current] {
     color: var(--primary-hover);
   }
-  .blog-layout:has(.back-to-top) {
+  .blog-layout:has(.back-to-top) .feed-column {
     padding-bottom: 88px;
   }
   .desktop-auth, .left-sidebar, .blog-sidebar {
@@ -1608,6 +1617,7 @@ main.feed-message {
   }
   .feed-column {
     height: auto;
+    min-height: min-content;
     overflow: visible;
   }
   .blog-feed .blog-card { padding: 16px; }

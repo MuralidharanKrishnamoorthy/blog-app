@@ -9,8 +9,25 @@ export type Blog = {
   updatedAt?: string;
 };
 
-export const getBlogs = async () => {
-  const { data } = await publicApi.get<Blog[]>("/blogs");
+export type BlogPage = {
+  blogs: Blog[];
+  page: number;
+  total: number;
+  totalPages: number;
+};
+
+export const getBlogs = async (
+  scope: "home" | "profile",
+  page: number,
+  search: string,
+  signal: AbortSignal,
+) => {
+  const mine = scope === "profile";
+  const api = mine ? privateApi : publicApi;
+  const { data } = await api.get<BlogPage>(mine ? "/blogs/me" : "/blogs", {
+    params: { page, limit: 10, search: search || undefined },
+    signal,
+  });
   return data;
 };
 

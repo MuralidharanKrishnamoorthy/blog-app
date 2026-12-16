@@ -7,39 +7,21 @@ import { useEffect, useRef, useState } from "react";
 import { BackButton } from "../../src/components/BackButton";
 import { BackToTop } from "../../src/components/BackToTop";
 import { useAuth } from "../../src/context/AuthContext";
-import { BlogCard, BlogCardsSkeleton, type Blog } from "../../src/components/BlogCard";
-import { getBlogs } from "../../src/services/blog.service";
+import { BlogCard, BlogCardsSkeleton } from "../../src/components/BlogCard";
+import { LoadMoreBlogs } from "../../src/components/LoadMoreBlogs";
+import { useBlogPages } from "../../src/hooks/useBlogPages";
 
 const ProfilePage = () => {
   const router = useRouter();
   const { user, isLoading } = useAuth();
-  const [blogs, setBlogs] = useState<Blog[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const { blogs, total, loading, error, hasMore, loadMore, onDeleted } =
+    useBlogPages(!isLoading && user ? "profile" : null, debouncedSearch);
 
   useEffect(() => {
-    if (isLoading) return;
-
-    if (!user) {
-      router.replace("/login");
-      return;
-    }
-
-    const loadBlogs = async () => {
-      try {
-        const data = await getBlogs();
-        setBlogs(data);
-      } catch {
-        setError(true);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadBlogs();
+    if (!isLoading && !user) router.replace("/login");
   }, [isLoading, user, router]);
 
   useEffect(() => {
@@ -49,23 +31,13 @@ const ProfilePage = () => {
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  if (isLoading || !user || loading) {
+  if (isLoading || !user) {
     return (
       <main className="profile-page profile-loading">
         <BlogCardsSkeleton count={3} />
       </main>
     );
   }
-
-  if (error) {
-    return <main className="blog-message">Could not load your blogs. Please try again.</main>;
-  }
-
-  // Profile shows only my own blogs
-  const myBlogs = blogs.filter((blog) => blog.userId === user.id);
-  const filteredBlogs = myBlogs.filter((blog) =>
-    `${blog.title}\n${blog.content}`.toLowerCase().includes(debouncedSearch),
-  );
 
   return (
     <main className="profile-page">
@@ -82,7 +54,7 @@ const ProfilePage = () => {
           </div>
           <div className="profile-summary">
             <p className="profile-count">
-              <strong>{myBlogs.length}</strong> {myBlogs.length === 1 ? "blog" : "blogs"}
+              <strong>{total ?? "…"}</strong> {total === 1 ? "blog" : "blogs"}
             </p>
             <Link className="btn-primary" href="/blogs/create">
               <EditOutlined aria-hidden="true" /> Write a blog
@@ -120,21 +92,16 @@ const ProfilePage = () => {
             )}
           </div>
         </header>
-        {myBlogs.length === 0 ? (
+        {loading && !blogs.length && <BlogCardsSkeleton count={3} />}
+        {!loading && !error && !blogs.length && (
           <div className="blog-message feed-message">
-            <p>You have not written any blogs yet.</p>
+            <p>{debouncedSearch ? "No posts match your search." : "You have not written any blogs yet."}</p>
           </div>
-        ) : filteredBlogs.length === 0 ? (
-          <div className="blog-message feed-message">
-            <p>No posts match your search.</p>
-          </div>
-        ) : filteredBlogs.map((blog) => (
-          <BlogCard
-            key={blog.id}
-            blog={blog}
-            onDeleted={() => setBlogs((current) => current.filter((item) => item.id !== blog.id))}
-          />
+        )}
+        {blogs.map((blog) => (
+          <BlogCard key={blog.id} blog={blog} onDeleted={onDeleted} />
         ))}
+        {(hasMore || error) && <LoadMoreBlogs loading={loading} error={error} loadMore={loadMore} />}
       </section>
       <BackToTop />
     </main>

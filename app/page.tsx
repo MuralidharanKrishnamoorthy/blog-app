@@ -2,14 +2,14 @@
 
 import { EditOutlined, HomeOutlined, UserOutlined } from "@ant-design/icons";
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import Skeleton from "react-loading-skeleton";
 import { BackToTop } from "../src/components/BackToTop";
 import { BookmarkIcon } from "../src/components/BookmarkButton";
-import { BlogCard, BlogCardsSkeleton, type Blog } from "../src/components/BlogCard";
+import { BlogCard, BlogCardsSkeleton } from "../src/components/BlogCard";
+import { LoadMoreBlogs } from "../src/components/LoadMoreBlogs";
 import { LogoutButton } from "../src/components/LogoutButton";
 import { useAuth } from "../src/context/AuthContext";
-import { getBlogs } from "../src/services/blog.service";
+import { useBlogPages } from "../src/hooks/useBlogPages";
 
 const FeedNavigation = () => {
   const { user } = useAuth();
@@ -37,26 +37,9 @@ const FeedNavigation = () => {
 };
 
 const Home = () => {
-  const [blogs, setBlogs] = useState<Blog[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const { blogs, loading, error, hasMore, loadMore } = useBlogPages("home");
 
-  useEffect(() => {
-    const loadBlogs = async () => {
-      try {
-        const data = await getBlogs();
-        setBlogs(data);
-      } catch {
-        setError(true);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadBlogs();
-  }, []);
-
-  if (loading) {
+  if (loading && !blogs.length) {
     return (
       <main className="blog-layout feed-loading-layout">
         <FeedNavigation />
@@ -83,11 +66,11 @@ const Home = () => {
     );
   }
 
-  if (error) {
+  if (error && !blogs.length) {
     return (
       <main className="blog-message feed-message feed-home-state">
         <h1>Latest Blogs</h1>
-        <p>Could not load blogs. Please try again.</p>
+        <LoadMoreBlogs loading={loading} error={error} loadMore={loadMore} />
       </main>
     );
   }
@@ -115,6 +98,7 @@ const Home = () => {
           {blogs.map((blog) => (
             <BlogCard key={blog.id} blog={blog} />
           ))}
+          {hasMore && <LoadMoreBlogs loading={loading} error={error} loadMore={loadMore} />}
         </div>
       </section>
 
