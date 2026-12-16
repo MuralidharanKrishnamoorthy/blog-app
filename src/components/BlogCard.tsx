@@ -1,21 +1,24 @@
-import { ArrowRightOutlined } from "@ant-design/icons";
 import Link from "next/link";
+import Skeleton from "react-loading-skeleton";
 import { useAuth } from "../context/AuthContext";
+import type { Blog } from "../services/blog.service";
+import { BookmarkButton } from "./BookmarkButton";
 import { DeleteBlogButton } from "./DeleteBlogButton";
 import { EditBlogButton } from "./EditBlogButton";
 
-export type Blog = {
-  id: string;
-  userId: string;
-  title: string;
-  content: string;
-  createdAt: string;
-  updatedAt?: string;
-};
+export type { Blog } from "../services/blog.service";
 
 type Props = {
   blog: Blog;
   onDeleted?: () => void;
+  initiallyBookmarked?: boolean;
+  onBookmarkChange?: (bookmarked: boolean) => void;
+};
+
+type AuthorRowProps = {
+  name?: string;
+  createdAt: string;
+  updatedAt?: string;
 };
 
 const formatDate = (date: string) =>
@@ -25,7 +28,47 @@ const formatDate = (date: string) =>
     year: "numeric",
   });
 
-export const BlogCard = ({ blog, onDeleted }: Props) => {
+export const AuthorRow = ({ name, createdAt, updatedAt }: AuthorRowProps) => (
+  <div className="author-row">
+    {name ? (
+      <>
+        <span className="author-avatar" aria-hidden="true">
+          {name.charAt(0).toUpperCase()}
+        </span>
+        <strong>{name}</strong>
+      </>
+    ) : (
+      <span className="author-avatar author-avatar-community" aria-hidden="true">B</span>
+    )}
+    <time dateTime={createdAt}>Published {formatDate(createdAt)}</time>
+    {updatedAt && updatedAt !== createdAt && (
+      <span className="edited-date">Edited {formatDate(updatedAt)}</span>
+    )}
+  </div>
+);
+
+export const BlogCardsSkeleton = ({ count = 3 }: { count?: number }) => (
+  <div className="skeleton-card-list" aria-label="Loading blogs" aria-busy="true">
+    {Array.from({ length: count }, (_, index) => (
+      <article className="blog-card skeleton-blog-card" key={index}>
+        <div className="skeleton-author-row">
+          <Skeleton circle width={32} height={32} />
+          <Skeleton width={100} height={13} />
+          <Skeleton width={92} height={13} />
+        </div>
+        <Skeleton width="72%" height={24} />
+        <Skeleton count={2} height={14} />
+      </article>
+    ))}
+  </div>
+);
+
+export const BlogCard = ({
+  blog,
+  onDeleted,
+  initiallyBookmarked = false,
+  onBookmarkChange,
+}: Props) => {
   const { user } = useAuth();
   const isOwner = user !== null && user.id === blog.userId;
   const showActions = isOwner && onDeleted !== undefined;
@@ -33,36 +76,31 @@ export const BlogCard = ({ blog, onDeleted }: Props) => {
 
   return (
     <article className="blog-card">
-      <div className="blog-card-top">
-        <p className="blog-meta">
-          {isOwner ? (
-            <>
-              <span className="nav-avatar" aria-hidden="true">{user.name.charAt(0).toUpperCase()}</span>
-              <strong>{user.name}</strong>
-            </>
-          ) : (
-            <span className="brand-logo" aria-hidden="true" />
-          )}
-          <time dateTime={blog.createdAt}>{formatDate(blog.createdAt)}</time>
-        </p>
-      </div>
-      <Title className="blog-title">{blog.title}</Title>
+      <AuthorRow
+        name={isOwner ? user.name : undefined}
+        createdAt={blog.createdAt}
+        updatedAt={blog.updatedAt}
+      />
+      <Link className="blog-title-link" href={`/blogs/${blog.id}${showActions ? "?from=profile" : ""}`}>
+        <Title className="blog-title">{blog.title}</Title>
+      </Link>
       <p className="blog-preview">
         {blog.content.slice(0, 180)}
         {blog.content.length > 180 && "..."}
       </p>
-      <div className={showActions ? "blog-actions my-blog-actions" : "blog-card-bottom"}>
-        <Link className="read-more" href={`/blogs/${blog.id}`} aria-label={`Read more: ${blog.title}`}>
-          Read more <ArrowRightOutlined aria-hidden="true" />
-        </Link>
+      <div className="blog-card-controls">
+        <BookmarkButton
+          blogId={blog.id}
+          initiallyBookmarked={initiallyBookmarked}
+          onChange={onBookmarkChange}
+        />
         {showActions && (
-          <>
-            <EditBlogButton id={blog.id} />
-            <DeleteBlogButton id={blog.id} onDeleted={onDeleted} />
-          </>
-        )}
-        {!showActions && blog.updatedAt && blog.updatedAt !== blog.createdAt && (
-          <span className="blog-meta">Edited {formatDate(blog.updatedAt)}</span>
+          <div className="blog-actions my-blog-actions">
+            <div className="owner-actions" aria-label="Blog owner actions">
+              <EditBlogButton id={blog.id} from="profile" />
+              <DeleteBlogButton id={blog.id} onDeleted={onDeleted} />
+            </div>
+          </div>
         )}
       </div>
     </article>

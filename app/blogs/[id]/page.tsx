@@ -1,10 +1,12 @@
 "use client";
 
 import { isAxiosError } from "axios";
-import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { useAuth } from "../../../src/context/AuthContext";
+import { AuthorRow, BlogCardsSkeleton } from "../../../src/components/BlogCard";
+import { BackButton } from "../../../src/components/BackButton";
+import { BookmarkButton } from "../../../src/components/BookmarkButton";
 import { DeleteBlogButton } from "../../../src/components/DeleteBlogButton";
 import { EditBlogButton } from "../../../src/components/EditBlogButton";
 import { getBlogById } from "../../../src/services/blog.service";
@@ -19,6 +21,7 @@ type Blog = {
 
 const BlogDetail = () => {
   const { id } = useParams<{ id: string }>();
+  const fromProfile = useSearchParams().get("from") === "profile";
   const { user } = useAuth();
   const [blog, setBlog] = useState<Blog | null>(null);
   const [error, setError] = useState("");
@@ -45,43 +48,42 @@ const BlogDetail = () => {
   }
 
   if (!blog) {
-    return <p className="blog-message">Loading blog...</p>;
+    return (
+      <main className="blog-page">
+        <BlogCardsSkeleton count={1} />
+      </main>
+    );
   }
 
   // Only blog owner can see Edit and Delete buttons
   const isOwner = user !== null && user.id === blog.userId;
 
-  const dateFormat = new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-
   return (
     <article className="blog-card blog-detail">
       <h1 className="blog-heading">{blog.title}</h1>
-      <p className="blog-meta">
-        {isOwner && <strong>{user.name} &middot; </strong>}
-        Published {dateFormat.format(new Date(blog.createdAt))}
-        {blog.updatedAt && blog.updatedAt !== blog.createdAt && (
-          <> &middot; Edited {dateFormat.format(new Date(blog.updatedAt))}</>
-        )}
-      </p>
+      <AuthorRow
+        name={isOwner ? user.name : undefined}
+        createdAt={blog.createdAt}
+        updatedAt={blog.updatedAt}
+      />
       <div className="blog-content">{blog.content}</div>
-      {isOwner && (
-        <div className="blog-actions">
-          <EditBlogButton id={id} />
-          <DeleteBlogButton id={id} onDeleted={() => window.location.replace("/profile")} />
-        </div>
-      )}
+      <div className="blog-card-controls">
+        <BookmarkButton blogId={id} />
+        {isOwner && (
+          <div className="blog-actions">
+            <EditBlogButton id={id} from={fromProfile ? "profile-details" : "details"} />
+            <DeleteBlogButton id={id} onDeleted={() => window.location.replace("/profile")} />
+          </div>
+        )}
+      </div>
     </article>
   );
 };
 
 const BlogPage = () => (
   <main className="blog-page">
-    <Link className="read-more" href="/">&larr; Back to blogs</Link>
-    <Suspense fallback={<p className="blog-message">Loading blog...</p>}>
+    <BackButton />
+    <Suspense fallback={<main className="blog-page"><BlogCardsSkeleton count={1} /></main>}>
       <BlogDetail />
     </Suspense>
   </main>

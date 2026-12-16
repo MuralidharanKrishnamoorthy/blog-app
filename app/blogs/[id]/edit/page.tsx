@@ -1,13 +1,18 @@
 "use client";
 
+import { ConfirmModal } from "../../../../src/components/ConfirmModal";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { Suspense, useEffect, useState, type SubmitEvent } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState, type SubmitEvent } from "react";
+import { BlogCardsSkeleton } from "../../../../src/components/BlogCard";
 import { useAuth } from "../../../../src/context/AuthContext";
 import { getBlogById, updateBlog } from "../../../../src/services/blog.service";
 
 const EditBlog = () => {
   const { id } = useParams<{ id: string }>();
+  const from = useSearchParams().get("from");
+  const detailsHref = `/blogs/${id}${from === "profile-details" ? "?from=profile" : ""}`;
+  const cancelHref = from === "profile" ? "/profile" : detailsHref;
   const router = useRouter();
   const { user, isLoading } = useAuth();
   const [authorId, setAuthorId] = useState("");
@@ -15,7 +20,7 @@ const EditBlog = () => {
   const [content, setContent] = useState("");
   const [loadError, setLoadError] = useState(false);
   const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     if (!isLoading && !user) router.replace("/login");
@@ -36,7 +41,7 @@ const EditBlog = () => {
     loadBlog();
   }, [id]);
 
-  const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
+  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (!title.trim() || title.length > 120) {
@@ -49,14 +54,23 @@ const EditBlog = () => {
     }
 
     setError("");
-    setSaving(true);
-    try {
-      await updateBlog(id, { title: title.trim(), content: content.trim() });
-      window.location.replace(`/blogs/${id}`);
-    } catch {
-      setError("Could not save your changes. Please try again.");
-      setSaving(false);
+    dialogRef.current?.showModal();
+  };
+
+  const returnFromEdit = (destination: string) => {
+    // Editing from Profile's detail view replaces that view in history.
+    const previousPage = from === "details" ? detailsHref
+      : from === "profile" || from === "profile-details" ? "/profile" : null;
+    if (destination === previousPage && window.history.length > 1) {
+      router.back();
+    } else {
+      router.replace(destination);
     }
+  };
+
+  const saveChanges = async () => {
+    await updateBlog(id, { title: title.trim(), content: content.trim() });
+    returnFromEdit("/profile");
   };
 
   if (loadError) {
@@ -64,7 +78,7 @@ const EditBlog = () => {
   }
 
   if (isLoading || !user || !authorId) {
-    return <main className="blog-message">Loading blog...</main>;
+    return <main className="blog-page"><BlogCardsSkeleton count={1} /></main>;
   }
 
   if (user.id !== authorId) {
@@ -100,18 +114,34 @@ const EditBlog = () => {
               required
             />
           </div>
-          <button className="btn-primary" type="submit" disabled={saving}>
-            {saving ? "Please wait..." : "Save changes"}
-          </button>
+          <button className="btn-primary" type="submit">Save changes</button>
         </form>
-        <p className="auth-footer"><Link href={`/blogs/${id}`}>Cancel</Link></p>
+        <ConfirmModal
+          dialogRef={dialogRef}
+          title="Save changes?"
+          message="Your updated title and content will be visible to readers."
+          confirmLabel="Save changes"
+          errorMessage="Could not save your changes. Please try again."
+          onConfirm={saveChanges}
+        />
+        <p className="auth-footer">
+          <Link
+            href={cancelHref}
+            onNavigate={(event) => {
+              event.preventDefault();
+              returnFromEdit(cancelHref);
+            }}
+          >
+            Cancel
+          </Link>
+        </p>
       </section>
     </main>
   );
 };
 
 const EditBlogPage = () => (
-  <Suspense fallback={<main className="blog-message">Loading blog...</main>}>
+  <Suspense fallback={<main className="blog-page"><BlogCardsSkeleton count={1} /></main>}>
     <EditBlog />
   </Suspense>
 );
