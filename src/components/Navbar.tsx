@@ -1,63 +1,74 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { Suspense, useRef } from "react";
+import { usePathname } from "next/navigation";
+import { EditOutlined, HomeOutlined, MenuOutlined, UserOutlined } from "@ant-design/icons";
+import { BookmarkIcon } from "./BookmarkButton";
+import { LogoutButton } from "./LogoutButton";
 import { useAuth } from "../context/AuthContext";
 
-export const Navbar = () => {
-  const { user, isLoading, logout } = useAuth();
-  const [error, setError] = useState("");
+export const Navbar = () => (
+  <Suspense fallback={<NavbarContent />}>
+    <NavbarWithPathname />
+  </Suspense>
+);
 
-  const handleLogout = async () => {
-    setError("");
-    try {
-      await logout();
-    } catch {
-      setError("We couldn't confirm logout. Check your connection and try again.");
-    }
-  };
+const NavbarWithPathname = () => {
+  const pathname = usePathname();
+  return <NavbarContent pathname={pathname} />;
+};
 
+const NavbarContent = ({ pathname }: { pathname?: string }) => {
+  const editing = pathname?.endsWith("/edit");
+  const { user, isLoading } = useAuth();
+  const actions = useRef<HTMLDivElement>(null);
+
+  const closeActions = () => actions.current?.hidePopover();
 
   return (
-    <header className="border-b border-stone-200 bg-white">
-      <nav
-        aria-label="Main navigation"
-        className="mx-auto flex min-h-17 max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-8"
-      >
-        <Link href="/" className="brand">
+    <header>
+      <nav aria-label="Main navigation">
+        <Link href="/" replace={editing} className="brand" aria-label="BlogNest home">
           <span className="brand-logo" aria-hidden="true" />
           Blog<span>Nest</span>
         </Link>
 
-        <div className="flex items-center gap-4 text-sm font-medium sm:gap-6">
-          {isLoading ? (
-            <span role="status" className="text-stone-500">Loading…</span>
-          ) : user ? (
-            <>
-              <Link href="/profile" className="profile-link" aria-label={`Profile of ${user.name}`}>
-                <span className="nav-avatar" aria-hidden="true">{user.name.charAt(0).toUpperCase()}</span>
-                <span className="nav-name">{user.name}</span>
-              </Link>
-              <button type="button" onClick={handleLogout} className="btn-outline">
-                Log out
-              </button>
-            </>
-          ) : (
+        <div className="desktop-auth">
+          {!isLoading && !user ? (
             <>
               <Link href="/login" className="btn-outline">Log in</Link>
               <Link href="/register" className="btn-primary">Sign up</Link>
             </>
+          ) : null}
+        </div>
+        <div className="mobile-actions">
+          <LogoutButton className="btn-outline" />
+          {!user && !isLoading && (
+            <>
+              <button className="btn-outline" popoverTarget="nav-actions">
+                <MenuOutlined aria-hidden="true" /> Actions
+              </button>
+              <div id="nav-actions" ref={actions} popover="auto">
+                <Link href="/login" onClick={closeActions}>Log in</Link>
+                <Link href="/register" onClick={closeActions}>Sign up</Link>
+              </div>
+            </>
           )}
         </div>
       </nav>
-      {error && (
-        <p role="alert" className="px-4 pb-3 text-center text-sm text-red-700">
-          {error}{" "}
-          <button type="button" onClick={handleLogout} className="cursor-pointer underline">
-            Retry logout
-          </button>
-        </p>
-      )}
+      <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
+        {[
+          { href: "/", label: "Home", Icon: HomeOutlined },
+          { href: "/bookmarks", label: "Saved", Icon: BookmarkIcon },
+          { href: "/blogs/create", label: "Write", Icon: EditOutlined },
+          { href: "/profile", label: "Profile", Icon: UserOutlined },
+        ].map(({ href, label, Icon }) => (
+          <Link key={href} href={href} replace={editing} aria-current={pathname === href ? "page" : undefined}>
+            <Icon aria-hidden="true" /> {label}
+          </Link>
+        ))}
+      </nav>
     </header>
   );
 };
