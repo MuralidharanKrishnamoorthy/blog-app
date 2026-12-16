@@ -1,4 +1,5 @@
 import { ERRORS } from "../constants/errors";
+import { limitBlogCreation } from "../middleware/rate-limit.middleware";
 import { errorResponse } from "../utils/error-response";
 import { createBlog, deleteBlog, getBlogById, getBlogs, updateBlog } from "../services/blogs.service";
 import { isBlogId, validateBlog, validatePagination } from "../validators/blog.validator";
@@ -30,6 +31,9 @@ export const createBlogController = async (userId: string, request: Request): Pr
   if (!input) {
     return errorResponse(ERRORS.INVALID_BLOG);
   }
+
+  const blocked = limitBlogCreation(userId);
+  if (blocked) return blocked;
 
   try {
     const blog = await createBlog(userId, input);

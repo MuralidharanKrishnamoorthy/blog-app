@@ -1,6 +1,7 @@
 "use client";
 
 import { LockOutlined } from "@ant-design/icons";
+import { isAxiosError } from "axios";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type SubmitEvent } from "react";
@@ -59,8 +60,9 @@ const CreateBlogPage = () => {
     try {
       await createBlog({ title: title.trim(), content: content.trim() });
       router.replace("/");
-    } catch {
-      setError("Could not publish your blog. Please try again.");
+    } catch (error) {
+      const message = isAxiosError(error) && error.response?.status === 429 && error.response.data?.error;
+      setError(message || "Could not publish your blog. Please try again.");
       setSaving(false);
     }
   };

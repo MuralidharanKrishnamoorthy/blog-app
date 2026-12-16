@@ -1,4 +1,5 @@
 import { ERRORS } from "../constants/errors";
+import { limitLogin } from "../middleware/rate-limit.middleware";
 import { errorResponse } from "../utils/error-response";
 import { type NextRequest, NextResponse } from "next/server";
 import { getCurrentUser, loginUser, logoutUser, registerUser } from "../services/auth.service";
@@ -59,6 +60,9 @@ export const loginController = async (request: Request): Promise<Response> => {
   if (!credentials) {
     return errorResponse(ERRORS.MISSING_CREDENTIALS);
   }
+
+  const blocked = limitLogin(credentials.email);
+  if (blocked) return blocked;
 
   try {
     const tokens = await loginUser(credentials.email, credentials.password);

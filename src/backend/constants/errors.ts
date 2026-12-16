@@ -10,6 +10,7 @@ export const ERRORS = {
   REFRESH_FAILED: { message: "Unable to refresh token.", status: 500 },
   LOGOUT_FAILED: { message: "Unable to revoke refresh token.", status: 500 },
   UNAUTHORIZED: { message: "Authentication required.", status: 401 },
+  TOO_MANY_REQUESTS: { message: "Too many requests.", status: 429 },
 
   FETCH_BLOGS_FAILED: { message: "Unable to fetch blogs.", status: 500 },
   INVALID_AUTHOR_ID: { message: "Invalid author ID.", status: 400 },
@@ -31,3 +32,11 @@ export const ERRORS = {
   FETCH_BOOKMARKS_FAILED: { message: "Unable to fetch bookmarks.", status: 500 },
   REMOVE_BOOKMARK_FAILED: { message: "Unable to remove bookmark.", status: 500 },
 } as const;
+
+export function rateLimitError(seconds: number) {
+  const { message, status } = ERRORS.TOO_MANY_REQUESTS;
+  return Response.json(
+    { error: `${message} Try again in ${seconds} seconds.` },
+    { status, headers: { "Retry-After": String(seconds) } }
+  );
+}
