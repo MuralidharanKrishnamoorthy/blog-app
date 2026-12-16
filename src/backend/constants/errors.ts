@@ -12,7 +12,11 @@ export const ERRORS = {
   UNAUTHORIZED: { message: "Authentication required.", status: 401 },
 
   FETCH_BLOGS_FAILED: { message: "Unable to fetch blogs.", status: 500 },
-  INVALID_BLOG: { message: "A title (up to 255 characters) and content are required.", status: 400 },
+  INVALID_AUTHOR_ID: { message: "Invalid author ID.", status: 400 },
+  AUTHOR_NOT_FOUND: { message: "Author not found.", status: 404 },
+  FETCH_AUTHOR_FAILED: { message: "Unable to fetch author profile.", status: 500 },
+  INVALID_PAGINATION: { message: "Use a positive page number and a limit from 1 to 100.", status: 400 },
+  INVALID_BLOG: { message: "A title (up to 120 characters) and content are required.", status: 400 },
   CREATE_BLOG_FAILED: { message: "Unable to create blog.", status: 500 },
   INVALID_BLOG_ID: { message: "Invalid blog ID.", status: 400 },
   BLOG_NOT_FOUND: { message: "Blog not found.", status: 404 },
@@ -20,4 +24,10 @@ export const ERRORS = {
   FETCH_BLOG_FAILED: { message: "Unable to fetch blog.", status: 500 },
   UPDATE_BLOG_FAILED: { message: "Unable to update blog.", status: 500 },
   DELETE_BLOG_FAILED: { message: "Unable to delete blog.", status: 500 },
+
+  ALREADY_BOOKMARKED: { message: "Blog already bookmarked.", status: 409 },
+  SAVE_BOOKMARK_FAILED: { message: "Unable to save bookmark.", status: 500 },
+  BOOKMARK_NOT_FOUND: { message: "Bookmark not found.", status: 404 },
+  FETCH_BOOKMARKS_FAILED: { message: "Unable to fetch bookmarks.", status: 500 },
+  REMOVE_BOOKMARK_FAILED: { message: "Unable to remove bookmark.", status: 500 },
 } as const;
