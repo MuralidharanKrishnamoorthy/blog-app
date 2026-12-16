@@ -1,0 +1,39 @@
+{
+  "name": "blog-app",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "db:create": "sequelize-cli db:create --config src/backend/database/cli.cjs",
+    "db:migrate": "sequelize-cli db:migrate --config src/backend/database/cli.cjs --migrations-path src/backend/database/migrations",
+    "db:status": "sequelize-cli db:migrate:status --config src/backend/database/cli.cjs --migrations-path src/backend/database/migrations",
+    "db:undo": "sequelize-cli db:migrate:undo --config src/backend/database/cli.cjs --migrations-path src/backend/database/migrations"
+  },
+  "dependencies": {
+    "@ant-design/icons": "^6.3.4",
+    "axios": "^1.22.0",
+    "bcryptjs": "^3.0.3",
+    "jsonwebtoken": "^9.0.3",
+    "next": "16.5.2",
+    "pg": "^8.23.1",
+    "pg-hstore": "^2.3.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sequelize": "^6.37.8"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.2",
+    "sequelize-cli": "^6.6.5",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5"
+  }
+}
