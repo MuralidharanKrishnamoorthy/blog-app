@@ -1,5 +1,8 @@
 import { User } from "../database";
 
+export const findPublicAuthor = (id: string) =>
+  User.findByPk(id, { attributes: ["id", "name"] });
+
 export const findUserById = (id: string) =>
   User.findByPk(id, { attributes: ["id", "name", "email"] });
 
