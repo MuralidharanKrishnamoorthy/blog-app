@@ -12,7 +12,7 @@ export const Blog = sequelize.define(
       allowNull: false,
     },
     title: {
-      type: DataTypes.STRING(255),
+      type: DataTypes.STRING(120),
       allowNull: false,
     },
     content: {
