@@ -704,10 +704,6 @@ All three requests return the same response shape, for example `{"liked":true,"c
 - Make paging the default for large lists after updating callers that expect a plain array.
 - Test database indexes for the newest-first post order. An index can help the database find rows faster.
 
-## Deployed link
-
-TODO: Add deployed link (optional).
-
 ## Project folder structure
 
 ```text
