@@ -1,5 +1,6 @@
 import { User } from "./user.model";
 import { Blog } from "./blog.model";
+import { Comment } from "./comment.model";
 import { Bookmark } from "./bookmark.model";
 import { RefreshToken } from "./refresh-token.model";
 
@@ -8,6 +9,11 @@ export const setupAssociations = () => {
   if (!Blog.associations.author) {
     User.hasMany(Blog, { foreignKey: "userId" });
     Blog.belongsTo(User, { foreignKey: "userId", as: "author" });
+  }
+
+  if (!Comment.associations.author) {
+    Comment.belongsTo(User, { foreignKey: "userId", as: "author", onDelete: "CASCADE" });
+    Comment.belongsTo(Blog, { foreignKey: "blogId", onDelete: "CASCADE" });
   }
 
   if (!Bookmark.associations.blog) {

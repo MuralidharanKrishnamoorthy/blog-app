@@ -31,6 +31,13 @@ export const ERRORS = {
   BOOKMARK_NOT_FOUND: { message: "Bookmark not found.", status: 404 },
   FETCH_BOOKMARKS_FAILED: { message: "Unable to fetch bookmarks.", status: 500 },
   REMOVE_BOOKMARK_FAILED: { message: "Unable to remove bookmark.", status: 500 },
+  INVALID_COMMENT: { message: "Enter a comment of 1 to 1000 characters.", status: 400 },
+  INVALID_PARAGRAPH: { message: "Paragraph not found. Refresh the blog.", status: 400 },
+  COMMENT_NOT_FOUND: { message: "Comment not found.", status: 404 },
+  FETCH_COMMENTS_FAILED: { message: "Unable to load comments.", status: 500 },
+  ADD_COMMENT_FAILED: { message: "Unable to post comment.", status: 500 },
+  DELETE_COMMENT_FAILED: { message: "Unable to delete comment.", status: 500 },
+  LIKES_FAILED: { message: "Unable to process blog likes.", status: 500 },
 } as const;
 
 export function rateLimitError(seconds: number) {
