@@ -1,21 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DeleteOutlined, DownOutlined, MessageFilled } from "@ant-design/icons";
 import { useAuth } from "../context/AuthContext";
 import { addComment, deleteComment, getComments, type BlogComment } from "../services/comment.service";
 import styles from "./Comments.module.css";
 
-type Props = {
-  blogId: string;
-  paragraphIndex: number | null;
-  paragraph?: string;
-  onGeneral: () => void;
-  onCountChange: (total: number) => void;
-};
-
-export const Comments = ({ blogId, paragraphIndex, paragraph, onGeneral, onCountChange }: Props) => {
+export const Comments = ({ blogId }: { blogId: string }) => {
   const { user, isLoading } = useAuth();
   const list = useRef<HTMLDivElement>(null);
   const [comments, setComments] = useState<BlogComment[]>([]);
@@ -25,18 +17,16 @@ export const Comments = ({ blogId, paragraphIndex, paragraph, onGeneral, onCount
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
-  const reportCount = useEffectEvent(onCountChange);
 
   useEffect(() => {
     let cancelled = false;
-    getComments(blogId, paragraphIndex)
+    getComments(blogId)
       .then((data) => {
         if (cancelled) return;
         setComments(data.comments);
         setOffset(data.comments.length);
         setLoaded(true);
         setTotal(data.total);
-        reportCount(data.total);
       })
       .catch(() => { if (!cancelled) setError("Could not load comments. Refresh to retry."); })
       .finally(() => { if (!cancelled) setBusy(false); });
@@ -44,23 +34,18 @@ export const Comments = ({ blogId, paragraphIndex, paragraph, onGeneral, onCount
     return () => {
       cancelled = true;
     };
-  }, [blogId, paragraphIndex]);
-
-  const updateCount = (count: number) => {
-    setTotal(count);
-    onCountChange(count);
-  };
+  }, [blogId]);
 
   const loadMore = async () => {
     setBusy(true);
     setError("");
     try {
-      const data = await getComments(blogId, paragraphIndex, offset);
-      // New posts can push previously loaded comments onto the next page.
+      const data = await getComments(blogId, offset);
+      // New comments can push previously loaded comments onto the next page.
       const newComments = data.comments.filter((item) => !comments.some((old) => old.id === item.id));
       setComments([...comments, ...newComments]);
       setOffset(offset + data.comments.length);
-      updateCount(data.total);
+      setTotal(data.total);
     } catch {
       setError("Could not load more comments. Please try again.");
     } finally {
@@ -73,10 +58,10 @@ export const Comments = ({ blogId, paragraphIndex, paragraph, onGeneral, onCount
     setBusy(true);
     setError("");
     try {
-      const comment = await addComment(blogId, paragraphIndex, draft.trim());
+      const comment = await addComment(blogId, draft.trim());
       setComments([comment, ...comments]);
       setOffset(offset + 1);
-      updateCount(total + 1);
+      setTotal(total + 1);
       setDraft("");
       list.current?.scrollTo(0, 0);
     } catch {
@@ -93,7 +78,7 @@ export const Comments = ({ blogId, paragraphIndex, paragraph, onGeneral, onCount
       await deleteComment(id);
       setComments(comments.filter((comment) => comment.id !== id));
       setOffset(offset - 1);
-      updateCount(total - 1);
+      setTotal(total - 1);
     } catch {
       setError("Could not delete this comment.");
     } finally {
@@ -105,17 +90,8 @@ export const Comments = ({ blogId, paragraphIndex, paragraph, onGeneral, onCount
     <aside className={styles.panel} aria-labelledby="discussion-title">
       <div className={styles.heading}>
         <MessageFilled />
-        <h2 id="discussion-title">{paragraphIndex === null ? "Blog comments" : "Paragraph comments"}</h2>
+        <h2 id="discussion-title">Blog comments</h2>
       </div>
-      {paragraphIndex !== null && (
-        <>
-          <button className={styles.general} onClick={onGeneral}>← Blog comments</button>
-          <blockquote>
-            <small>Paragraph {paragraphIndex + 1}</small>
-            “{paragraph}”
-          </blockquote>
-        </>
-      )}
       <div ref={list} className={styles.list}>
         {total > 0 && <strong>{total} {total === 1 ? "comment" : "comments"}</strong>}
         {!total && !busy && !error && <p>No comments yet.</p>}

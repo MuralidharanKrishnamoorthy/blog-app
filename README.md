@@ -32,11 +32,11 @@ Open [Sign in](http://localhost:3000/login) and use either account. If the serve
 
 These credentials are public. Use them only in a local development database. The seed refuses to run with `NODE_ENV=production`.
 
-**Try the demo** — Open **The library that opens before the city wakes** and select the first paragraph’s speech bubble to try comment pagination. See the [two-account walkthrough](#try-comments-and-likes-with-two-accounts) to test likes and comment ownership.
+**Try the demo** — Open **The library that opens before the city wakes** and choose **Load more comments** to try comment pagination. See the [two-account walkthrough](#try-comments-and-likes-with-two-accounts) to test likes and comment ownership.
 
 ## What this project does
 
-BlogNest lets readers discuss an entire post or a specific paragraph. Anyone can read public posts and comments. Sign in to publish, comment, like posts and save bookmarks.
+BlogNest lets readers discuss posts. Anyone can read public posts and comments. Sign in to publish, comment, like posts and save bookmarks.
 
 [Setup](#how-to-set-up-the-project) · [Database](#how-to-set-up-the-database) · [Run](#how-to-run-the-project) · [Login and tokens](#authentication-and-token-management) · [Rate limits](#rate-limiting) · [API](#api-details) · [Checks](#important-notes)
 
@@ -48,7 +48,7 @@ BlogNest lets readers discuss an entire post or a specific paragraph. Anyone can
 - Search your posts by title or content on your profile.
 - Save posts to bookmarks and remove them later.
 - Select the heart to like a post or remove your like. Each account can like a post once.
-- Open **Blog comments** for the whole post or select the speech bubble beside a paragraph to read its discussion. Only the comment author can delete a comment.
+- Each post has one discussion. Only the comment author can delete a comment.
 - Read comments beside the article on desktop or below it on mobile. **Load more comments** fetches the next 10, newest first.
 - Use **Load more** to see more posts. Home and Profile request 10 at a time. Saved requests 20.
 - Use the bottom navigation on small screens. Use **Top** to scroll back up on Home and Profile.
@@ -125,9 +125,9 @@ npm run db:migrate
 npm run db:status
 ```
 
-All five migrations should show `up`. The app uses `users`, `blogs`, `refresh_tokens`, `bookmarks`, `comments` and `blog_likes`.
+All six migrations should show `up`. The app uses `users`, `blogs`, `refresh_tokens`, `bookmarks`, `comments` and `blog_likes`.
 
-**Upgrading an existing database?** Run the same two commands. The fourth migration adds paragraph comments. The fifth allows whole-post comments and adds likes. Existing paragraph comments keep their indexes.
+**Upgrading an existing database?** Run the same two commands. The latest migration combines all existing comments into one discussion per post.
 
 ## How to run the project
 
@@ -162,11 +162,24 @@ On a fresh database, the seed creates 20 posts, 32 comments, 20 likes and 6 book
 
 ### Try comments and likes with two accounts
 
-1. Sign in as Ananya and open **The library that opens before the city wakes**. Select the first paragraph’s speech bubble and use **Load more comments** to read all 12 comments.
+1. Sign in as Ananya and open **The library that opens before the city wakes**. Choose **Load more comments** to read all 13 comments.
 2. Open a private browser window and sign in as Kavin. Open the same post.
-3. Leave a whole-post comment, then select a paragraph's speech bubble and add a separate comment. Switch back to **Blog comments** to check that the discussions stay separate.
+3. Leave a comment as Kavin and reload the post to check that it is saved.
 4. Kavin already likes this post. Like it as Ananya, refresh and check that removing one like leaves the other in place.
 5. Refresh the first window. Check that the post author can read the second account's comments and that only the second account sees their delete controls.
+
+### End-to-end browser checklist
+
+Use a fresh browser session for each demo account at desktop and phone widths. Use a unique title so you can delete just the post created during the check.
+
+1. Sign in and select **Write a Blog** on desktop or **Write** in the mobile navigation.
+2. Enter a title and body, publish the post and open it from Home. Check the saved text.
+3. Select **Edit**, change both fields and confirm **Save changes**. The app returns to Profile. Open the edited post, reload it and check both changes.
+4. Post a comment in **Blog comments**. Reload and check that the comment is still visible.
+5. Delete the comment and reload. Check that the empty discussion appears.
+6. Delete the temporary blog and confirm. Check that Profile opens and that the old post URL returns a missing-post message.
+
+Both demo accounts passed this checklist in local Chrome at 1440 × 900 and in touch-enabled mobile emulation at 390 × 844. Physical phones and other browsers were outside this test. The browser checklist is separate from the Node.js tests below.
 
 ## Authentication and token management
 
@@ -647,26 +660,22 @@ Use the blog ID in `/api/blogs/{id}/comments`. Reading is public. Creating and d
 
 | Request | Result |
 | --- | --- |
-| `GET /api/blogs/{id}/comments` | Counts by discussion, such as `{"general":3,"0":12}`. Missing keys mean zero comments. |
-| `GET /api/blogs/{id}/comments?paragraphIndex=general&offset=0` | First 10 whole-post comments, newest first. |
-| `GET /api/blogs/{id}/comments?paragraphIndex=0&offset=10` | Next 10 comments on the first paragraph after skipping 10. |
+| `GET /api/blogs/{id}/comments` | First 10 comments, newest first. |
+| `GET /api/blogs/{id}/comments?offset=10` | Next 10 comments. |
 | `POST /api/blogs/{id}/comments` | Creates a comment and returns it with author details (201). |
 | `DELETE /api/comments/{commentId}` | Deletes your own comment (204). A missing comment or one owned by another user returns 404. |
 
-With a discussion selected, the response contains `comments` and `total`. Start at offset 0 and advance by the number of rows returned until the offset reaches the total.
+The response contains `comments` and `total`. Start at offset 0 and advance by the number of rows returned until the offset reaches the total.
 
-For a whole-post comment, send this JSON body.
+To post a comment, send this JSON body.
 
 ```json
 {
-  "paragraphIndex": null,
   "content": "Could you share the spreadsheet template?"
 }
 ```
 
-For a paragraph comment, replace `null` with a zero-based index. The server trims the content and accepts 1 to 1,000 characters. It gets the author from the access token.
-
-**Editing posts with comments.** BlogNest treats each nonblank line as a paragraph. Comments follow the paragraph's position, so inserting, removing or reordering lines may change which text a comment appears beside.
+The server trims the content and accepts 1 to 1,000 characters. It gets the author from the access token.
 
 ### Blog likes
 
@@ -730,7 +739,7 @@ src/
   context/             Signed-in user and session state
   hooks/               Loading and combining pages of posts
   services/            Browser calls to the API
-  shared/              Password rules and paragraph splitting for the browser and server
+  shared/              Password rules for the browser and server
 ```
 
 ## Important notes

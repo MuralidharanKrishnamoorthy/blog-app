@@ -54,12 +54,11 @@ const seed = async () => {
       const messages = index === 0 ? discussion : [post.comment];
       for (const [position, message] of messages.entries()) {
         const commenter = position % 2 === 0 ? reader : author;
-        const paragraph = position === 0 ? null : 0;
         const createdAt = new Date(date.getTime() + (position + 1) * 3600000);
         await db.query(
-          `INSERT INTO comments (id, "blogId", "userId", "paragraphIndex", content, "createdAt")
-           VALUES (gen_random_uuid(), $1, $2, $3, $4, $5)`,
-          [post.id, commenter.id, paragraph, message, createdAt],
+          `INSERT INTO comments (id, "blogId", "userId", content, "createdAt")
+           VALUES (gen_random_uuid(), $1, $2, $3, $4)`,
+          [post.id, commenter.id, message, createdAt],
         );
       }
     }

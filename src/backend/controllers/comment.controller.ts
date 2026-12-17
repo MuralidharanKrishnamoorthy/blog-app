@@ -11,7 +11,6 @@ export const getCommentsController = async (request: Request, { params }: Contex
 
   try {
     const comments = await getComments(id, new URL(request.url).searchParams);
-    if (comments === "paragraph") return errorResponse(ERRORS.INVALID_PARAGRAPH);
     if (comments === "pagination") return errorResponse(ERRORS.INVALID_PAGINATION);
     if (!comments) return errorResponse(ERRORS.BLOG_NOT_FOUND);
     return Response.json(comments);
@@ -29,7 +28,6 @@ export const addCommentController = async (userId: string, request: Request, { p
     const comment = await addComment(userId, id, body);
     if (comment === "missing") return errorResponse(ERRORS.BLOG_NOT_FOUND);
     if (comment === "invalid") return errorResponse(ERRORS.INVALID_COMMENT);
-    if (comment === "paragraph") return errorResponse(ERRORS.INVALID_PARAGRAPH);
     return Response.json(comment, { status: 201 });
   } catch {
     return errorResponse(ERRORS.ADD_COMMENT_FAILED);

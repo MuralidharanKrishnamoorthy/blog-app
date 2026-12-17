@@ -182,7 +182,7 @@ When I changed teams I put the reader’s name and the decision they made at the
   },
 ];
 
-// The first paragraph has more than one page of comments.
+// The first post has more than one page of comments.
 export const discussion = [
   posts[0].comment,
   "We start at six and pack up at eight. Bring something to sit on.",
