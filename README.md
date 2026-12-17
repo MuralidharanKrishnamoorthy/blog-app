@@ -1,8 +1,42 @@
 # BlogNest
 
+## Reviewer quick start
+
+Start with Node.js 24, npm and a running PostgreSQL server. After cloning the repository, open a terminal in the folder containing `package.json`.
+
+1. Run `npm ci` to install dependencies.
+2. Copy `.env.example` to `.env` unless you already have one. Use `Copy-Item .env.example .env` in PowerShell or `cp .env.example .env` on macOS and Linux.
+3. Set `DATABASE_URL` to your local PostgreSQL connection string. Set `JWT_SECRET` and `JWT_REFRESH_SECRET` to different private values. Run the following command twice and use one result for each secret.
+
+   ```sh
+   node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+   ```
+
+4. Run `npm run db:create` only if the database does not already exist.
+5. Apply migrations, load the demo and start BlogNest.
+
+   ```sh
+   npm run db:migrate
+   npm run db:seed
+   npm run dev
+   ```
+
+### Demo logins
+
+Open [Sign in](http://localhost:3000/login) and use either account. If the server prints a different port, use that port instead.
+
+| Demo account | Email | Password | Posts |
+| --- | --- | --- | --- |
+| Ananya Rao | `ananya@example.com` | `BlogNest@123` | 10 |
+| Kavin Das | `kavin@example.com` | `BlogNest@123` | 10 |
+
+These credentials are public. Use them only in a local development database. The seed refuses to run with `NODE_ENV=production`.
+
+**Try the demo** — Open **The library that opens before the city wakes** and select the first paragraph’s speech bubble to try comment pagination. See the [two-account walkthrough](#try-comments-and-likes-with-two-accounts) to test likes and comment ownership.
+
 ## What this project does
 
-BlogNest is a blog app. Anyone can read public posts. Sign in to write posts, manage your own work and save posts to read later.
+BlogNest lets readers discuss an entire post or a specific paragraph. Anyone can read public posts and comments. Sign in to publish, comment, like posts and save bookmarks.
 
 [Setup](#how-to-set-up-the-project) · [Database](#how-to-set-up-the-database) · [Run](#how-to-run-the-project) · [Login and tokens](#authentication-and-token-management) · [Rate limits](#rate-limiting) · [API](#api-details) · [Checks](#important-notes)
 
@@ -13,6 +47,9 @@ BlogNest is a blog app. Anyone can read public posts. Sign in to write posts, ma
 - Write, edit and delete your own posts. Confirm before saving edits, deleting or logging out.
 - Search your posts by title or content on your profile.
 - Save posts to bookmarks and remove them later.
+- Select the heart to like a post or remove your like. Each account can like a post once.
+- Open **Blog comments** for the whole post or select the speech bubble beside a paragraph to read its discussion. Only the comment author can delete a comment.
+- Read comments beside the article on desktop or below it on mobile. **Load more comments** fetches the next 10, newest first.
 - Use **Load more** to see more posts. Home and Profile request 10 at a time. Saved requests 20.
 - Use the bottom navigation on small screens. Use **Top** to scroll back up on Home and Profile.
 
@@ -88,7 +125,9 @@ npm run db:migrate
 npm run db:status
 ```
 
-The three migrations create the main tables, limit post titles to 120 characters and add bookmarks. Each applied migration should show `up`. The app uses `users`, `blogs`, `refresh_tokens` and `bookmarks`.
+All five migrations should show `up`. The app uses `users`, `blogs`, `refresh_tokens`, `bookmarks`, `comments` and `blog_likes`.
+
+**Upgrading an existing database?** Run the same two commands. The fourth migration adds paragraph comments. The fifth allows whole-post comments and adds likes. Existing paragraph comments keep their indexes.
 
 ## How to run the project
 
@@ -111,11 +150,23 @@ npm run start
 
 ## How to add sample data
 
-There is no sample data script. To add your own data, open [Register](http://localhost:3000/register) in the running app, create an account and sign in if asked. Choose **Write a blog** or **Write**, enter a title and content, then select **Publish blog**.
+Check that `DATABASE_URL` points to a local development database. After applying the migrations, run this command from the project root.
 
-## Test login details
+```sh
+npm run db:seed
+```
 
-No test user is available.
+Start the app with `npm run dev` if needed, then use one of the [demo logins](#demo-logins).
+
+On a fresh database, the seed creates 20 posts, 32 comments, 20 likes and 6 bookmarks. Running it again skips existing demo posts and preserves edits. It can recreate deleted demo posts. If a demo email belongs to a different account, the transaction rolls back.
+
+### Try comments and likes with two accounts
+
+1. Sign in as Ananya and open **The library that opens before the city wakes**. Select the first paragraph’s speech bubble and use **Load more comments** to read all 12 comments.
+2. Open a private browser window and sign in as Kavin. Open the same post.
+3. Leave a whole-post comment, then select a paragraph's speech bubble and add a separate comment. Switch back to **Blog comments** to check that the discussions stay separate.
+4. Kavin already likes this post. Like it as Ananya, refresh and check that removing one like leaves the other in place.
+5. Refresh the first window. Check that the post author can read the second account's comments and that only the second account sees their delete controls.
 
 ## Authentication and token management
 
@@ -460,7 +511,7 @@ Example error (403) `{"error":"Only the blog owner can do this."}`
 
 ### DELETE /api/blogs/{id}
 
-**Owner.** Use the post ID in the path. Deleting a post also deletes its bookmarks.
+**Owner.** Use the post ID in the path. Deleting a post also deletes its bookmarks, comments and likes.
 
 ```http
 DELETE /api/blogs/22222222-2222-4222-8222-222222222222
@@ -590,6 +641,43 @@ Success (200)
 
 Example error (404) `{"error":"Bookmark not found."}`
 
+### Comments
+
+Use the blog ID in `/api/blogs/{id}/comments`. Reading is public. Creating and deleting comments require a bearer token.
+
+| Request | Result |
+| --- | --- |
+| `GET /api/blogs/{id}/comments` | Counts by discussion, such as `{"general":3,"0":12}`. Missing keys mean zero comments. |
+| `GET /api/blogs/{id}/comments?paragraphIndex=general&offset=0` | First 10 whole-post comments, newest first. |
+| `GET /api/blogs/{id}/comments?paragraphIndex=0&offset=10` | Next 10 comments on the first paragraph after skipping 10. |
+| `POST /api/blogs/{id}/comments` | Creates a comment and returns it with author details (201). |
+| `DELETE /api/comments/{commentId}` | Deletes your own comment (204). A missing comment or one owned by another user returns 404. |
+
+With a discussion selected, the response contains `comments` and `total`. Start at offset 0 and advance by the number of rows returned until the offset reaches the total.
+
+For a whole-post comment, send this JSON body.
+
+```json
+{
+  "paragraphIndex": null,
+  "content": "Could you share the spreadsheet template?"
+}
+```
+
+For a paragraph comment, replace `null` with a zero-based index. The server trims the content and accepts 1 to 1,000 characters. It gets the author from the access token.
+
+**Editing posts with comments.** BlogNest treats each nonblank line as a paragraph. Comments follow the paragraph's position, so inserting, removing or reordering lines may change which text a comment appears beside.
+
+### Blog likes
+
+| Request | Access | Result |
+| --- | --- | --- |
+| `GET /api/blogs/{id}/likes` | Public | Returns the count and whether the signed-in reader liked the post. Guests receive `liked: false`. |
+| `POST /api/blogs/{id}/likes` | Signed in | Adds your like. Repeating the request leaves the count unchanged. |
+| `DELETE /api/blogs/{id}/likes` | Signed in | Removes only your like. |
+
+All three requests return the same response shape, for example `{"liked":true,"count":2}`. The database enforces one like per blog and user pair.
+
 ## Important design choices
 
 | Choice | Benefit | Trade-off |
@@ -615,7 +703,7 @@ TODO: Add deployed link (optional).
 
 ```text
 app/
-  api/                 API routes for accounts, authors, blogs and bookmarks
+  api/                 API routes for accounts, authors, blogs, bookmarks, comments and likes
   blogs/               Create, read and edit pages
   bookmarks/           Saved posts
   login/               Login page
@@ -631,17 +719,18 @@ src/
     constants/         API error messages and status codes
     controllers/       Request and response handling
     database/          Database setup, migrations and connection test
+      seeds/           Demo accounts, posts and discussions for local testing
     middleware/        Login checks, rate limits and rate limit tests
     models/            Database tables and their relationships
     repositories/      Database queries
-    services/          Rules for accounts, posts and bookmarks
+    services/          Rules for accounts, posts, bookmarks, comments and likes
     utils/             Token and error helpers
     validators/        Request checks
-  components/          Shared buttons, cards, navigation and dialogs
+  components/          Shared buttons, cards, navigation, dialogs and discussion panel
   context/             Signed-in user and session state
   hooks/               Loading and combining pages of posts
   services/            Browser calls to the API
-  shared/              Password rules used by the browser and server
+  shared/              Password rules and paragraph splitting for the browser and server
 ```
 
 ## Important notes
